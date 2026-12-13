@@ -1,0 +1,190 @@
+# Cena de teste da Fase 2: Natal na Vila de Neve (coordenadas do plano do trabalho).
+# Exercita: esfera, cilindro, cone, malha, translacao, rotacao (eixo, eixo arbitrario,
+# fromto), escala nao uniforme, cisalhamento e espelho em plano arbitrario (x+z=20).
+# Luzes: so pontuais por enquanto (spot e direcional entram na Fase 5).
+#
+# Ordem das transformacoes: a primeira escrita e aplicada primeiro ao objeto.
+
+camera
+24 10 24
+8 2 8
+0 1 0
+5
+janela
+-2.4 2.4 -2.4 2.4
+ambient
+0.30 0.32 0.45
+background
+0.02 0.03 0.08
+light
+5 6.3 10
+1.0 0.85 0.45
+light
+9.5 3.6 5
+0.7 0.7 0.9
+
+# ka kd ks brilho
+material neve 0.35 0.36 0.40  0.85 0.88 0.92  0.10 0.10 0.10  8
+material madeira 0.10 0.06 0.03  0.45 0.28 0.12  0.05 0.05 0.05  8
+material folha 0.03 0.10 0.04  0.10 0.50 0.15  0.10 0.10 0.10  16
+material ouro 0.25 0.20 0.05  0.90 0.70 0.15  1.00 0.90 0.50  64
+material presente 0.12 0.02 0.02  0.80 0.08 0.08  0.30 0.30 0.30  32
+material cenoura 0.15 0.07 0.01  0.95 0.50 0.08  0.10 0.10 0.10  8
+material bola 0.10 0.02 0.02  0.60 0.05 0.05  1.00 1.00 1.00  128
+material tijolo 0.12 0.05 0.04  0.60 0.25 0.20  0.05 0.05 0.05  8
+material telhado 0.08 0.08 0.10  0.30 0.32 0.40  0.10 0.10 0.10  8
+material doce 0.15 0.02 0.02  0.90 0.10 0.10  0.60 0.60 0.60  48
+material metal 0.05 0.05 0.06  0.20 0.20 0.22  0.80 0.80 0.80  64
+
+# ---- chao ----
+object quad chao neve
+    scale 15.9 1 15.9
+    translate 0.1 0.1 0.1
+end
+# ---- arvore ----
+object cylinder tronco madeira
+    scale 0.35 1.0 0.35
+    translate 5 0.1 10
+end
+object cone copa1 folha
+    scale 1.8 1.8 1.8
+    translate 5 1.0 10
+end
+object cone copa2 folha
+    scale 1.4 1.6 1.4
+    translate 5 2.4 10
+end
+object cone copa3 folha
+    scale 1.0 1.4 1.0
+    translate 5 3.6 10
+end
+object sphere bola1 bola
+    scale 0.18 0.18 0.18
+    translate 6.380 1.500 10.000
+end
+object sphere bola2 bola
+    scale 0.18 0.18 0.18
+    translate 4.310 1.500 11.195
+end
+object sphere bola3 bola
+    scale 0.18 0.18 0.18
+    translate 4.310 1.500 8.805
+end
+object sphere bola4 bola
+    scale 0.18 0.18 0.18
+    translate 5.521 2.900 10.903
+end
+object sphere bola5 bola
+    scale 0.18 0.18 0.18
+    translate 3.958 2.900 10.000
+end
+object sphere bola6 bola
+    scale 0.18 0.18 0.18
+    translate 5.521 2.900 9.097
+end
+object sphere bola7 bola
+    scale 0.18 0.18 0.18
+    translate 5.688 4.000 10.397
+end
+object sphere bola8 bola
+    scale 0.18 0.18 0.18
+    translate 4.312 4.000 9.603
+end
+object octahedron estrela ouro
+    scale 0.35 0.5 0.35
+    rotateaxis 1 1 0 35
+    translate 5 5.6 10
+end
+# ---- boneco de neve (grupo, para o gemeo) ----
+group boneco
+object sphere corpo neve
+    scale 1.0 1.0 1.0
+    translate 11 1.1 6
+end
+object sphere tronco_b neve
+    scale 0.75 0.75 0.75
+    translate 11 2.6 6
+end
+object sphere cabeca neve
+    scale 0.55 0.55 0.55
+    translate 11 3.8 6
+end
+object sphere cachecol madeira
+    scale 0.7 0.12 0.7
+    translate 11 3.4 6
+end
+object cone nariz cenoura
+    scale 0.1 0.5 0.1
+    rotatefromto 0 1 0  0.45 0 0.9
+    translate 11.2 3.8 6.45
+end
+object cylinder braco_e madeira
+    scale 0.05 1.2 0.05
+    rotatez 50
+    translate 10.4 2.6 6
+end
+object cylinder braco_d madeira
+    scale 0.05 1.2 0.05
+    rotatez -50
+    translate 11.6 2.6 6
+end
+object cylinder chapeu_copa metal
+    scale 0.35 0.5 0.35
+    translate 11 4.3 6
+end
+object cylinder chapeu_aba metal
+    scale 0.6 0.06 0.6
+    translate 11 4.3 6
+end
+endgroup
+# gemeo: copia espelhada no plano x + z = 20 (ponto (10,0,10), normal (1,0,1))
+instance boneco gemeo
+    mirror 10 0 10  1 0 1
+end
+# ---- bengalas de doce sobre o plano do espelho ----
+object cylinder bengala1 doce
+    scale 0.06 1.4 0.06
+    translate 10 0.1 10
+end
+object cylinder bengala2 doce
+    scale 0.06 1.4 0.06
+    translate 12.5 0.1 7.5
+end
+object cylinder bengala3 doce
+    scale 0.06 1.4 0.06
+    translate 15 0.1 5
+end
+# ---- casinha ----
+object box casa tijolo
+    scale 3 2.2 3
+    translate 4 0.1 4
+end
+object roof telhado telhado
+    scale 3.4 1.0 3.4
+    translate 4 2.3 4
+end
+# ---- presentes ----
+object box presente1 presente
+    scale 1.2 1.2 1.2
+    rotatey 20
+    translate 8 0.1 8
+end
+object box presente2 ouro
+    scale 0.9 0.9 0.9
+    rotatey -15
+    translate 9.2 0.1 8.9
+end
+object box presente_torto presente
+    scale 0.7 0.7 0.7
+    shear 0.4 0 0 0 0 0
+    translate 8 1.3 8
+end
+# ---- poste de luz ----
+object cylinder poste metal
+    scale 0.08 3.5 0.08
+    translate 9.5 0.1 5
+end
+object sphere lampada ouro
+    scale 0.2 0.2 0.2
+    translate 9.5 3.75 5
+end

@@ -1,0 +1,58 @@
+cmake_minimum_required(VERSION 3.16)
+project(RayTracer CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# ---------------------------------------------------------------
+# OpenGL (so usado para mostrar os pixels com glDrawPixels)
+# ---------------------------------------------------------------
+find_package(OpenGL REQUIRED)
+find_package(Threads REQUIRED)
+
+# ---------------------------------------------------------------
+# GLFW: usa o instalado no sistema, se existir; senao baixa
+# ---------------------------------------------------------------
+find_package(glfw3 3.3 QUIET)
+if(NOT glfw3_FOUND)
+  include(FetchContent)
+  set(GLFW_BUILD_DOCS     OFF CACHE BOOL "" FORCE)
+  set(GLFW_BUILD_TESTS    OFF CACHE BOOL "" FORCE)
+  set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(GLFW_INSTALL        OFF CACHE BOOL "" FORCE)
+  if(UNIX AND NOT APPLE)
+    set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
+  endif()
+  FetchContent_Declare(glfw
+    GIT_REPOSITORY https://github.com/glfw/glfw.git
+    GIT_TAG        3.4
+    GIT_SHALLOW    TRUE)
+  FetchContent_MakeAvailable(glfw)
+endif()
+
+# ---------------------------------------------------------------
+# Executavel
+# ---------------------------------------------------------------
+file(GLOB RT_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.cpp)
+file(GLOB RT_HEADERS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/header/*.h)
+
+add_executable(raytracer ${RT_SOURCES} ${RT_HEADERS})
+target_include_directories(raytracer PRIVATE ${CMAKE_SOURCE_DIR}/header)
+target_link_libraries(raytracer PRIVATE glfw OpenGL::GL Threads::Threads)
+
+# Pasta das cenas, usada quando nenhum arquivo e passado na linha de comando
+target_compile_definitions(raytracer PRIVATE
+  SCENES_DIR="${CMAKE_SOURCE_DIR}/scenes")
+
+if(MSVC)
+  target_compile_options(raytracer PRIVATE /utf-8 /W3)
+  target_compile_definitions(raytracer PRIVATE _USE_MATH_DEFINES NOMINMAX)
+  set_property(DIRECTORY ${CMAKE_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT raytracer)
+else()
+  target_compile_options(raytracer PRIVATE -Wall -Wextra)
+endif()
