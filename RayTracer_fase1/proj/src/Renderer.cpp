@@ -69,6 +69,7 @@ bool Renderer::pick(const Scene&s,int px,int py,int width,int height,HitRecord&h
     return closestHit(s,r,hit);
 }
 void Renderer::render(const Scene&s,Framebuffer&fb)const{
+    #pragma omp parallel for schedule(dynamic)  // separa as iterações do for (cada linha) em threads
     for (int y=0; y<fb.height(); ++y){
         for (int x=0; x<fb.width(); ++x){
             Ray r = s.camera.generateRay(x,y,fb.width(),fb.height());

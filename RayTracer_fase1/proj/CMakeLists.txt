@@ -36,6 +36,11 @@ if(NOT glfw3_FOUND)
 endif()
 
 # ---------------------------------------------------------------
+# OpenMP: para paralelizar a renderização
+# ---------------------------------------------------------------
+find_package(OpenMP REQUIRED)
+
+# ---------------------------------------------------------------
 # Executavel
 # ---------------------------------------------------------------
 file(GLOB RT_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.cpp)
@@ -44,6 +49,7 @@ file(GLOB RT_HEADERS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/header/*.h)
 add_executable(raytracer ${RT_SOURCES} ${RT_HEADERS})
 target_include_directories(raytracer PRIVATE ${CMAKE_SOURCE_DIR}/header)
 target_link_libraries(raytracer PRIVATE glfw OpenGL::GL Threads::Threads)
+target_link_libraries(raytracer PRIVATE OpenMP::OpenMP_CXX)
 
 # Pasta das cenas, usada quando nenhum arquivo e passado na linha de comando
 target_compile_definitions(raytracer PRIVATE
