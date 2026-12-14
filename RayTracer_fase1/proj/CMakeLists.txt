@@ -61,9 +61,10 @@ target_include_directories(raytracer PRIVATE ${CMAKE_SOURCE_DIR}/header ${stb_SO
 target_link_libraries(raytracer PRIVATE glfw OpenGL::GL Threads::Threads)
 target_link_libraries(raytracer PRIVATE OpenMP::OpenMP_CXX)
 
-# Pasta das cenas, usada quando nenhum arquivo e passado na linha de comando
+# Pastas de cenas e screenshots
 target_compile_definitions(raytracer PRIVATE
-  SCENES_DIR="${CMAKE_SOURCE_DIR}/scenes")
+  SCENES_DIR="${CMAKE_SOURCE_DIR}/scenes"
+  SCREENSHOTS_DIR="${CMAKE_SOURCE_DIR}/screenshots")
 
 if(MSVC)
   target_compile_options(raytracer PRIVATE /utf-8 /W3)

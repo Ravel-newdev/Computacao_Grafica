@@ -18,6 +18,7 @@ public:
     //   + ou =        zoom in   (diminui a janela xmin..ymax)
     //   - ou _        zoom out  (aumenta a janela)
     //   0 ou P        volta a camera principal da cena
+    //   S             salva o framebuffer atual como PNG na pasta screenshots/
     //   outras teclas vistas definidas na cena com "view" (1, 2, 3, O, B ...)
     //   Esc           fecha
     static void run(

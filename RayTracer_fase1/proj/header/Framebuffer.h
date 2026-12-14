@@ -2,6 +2,7 @@
 
 #include <vector>
 #include <cstdint>
+#include <string>
 
 #include "Color.h"
 
@@ -43,4 +44,7 @@ public:
     {
         return pixels_.data();
     }
+
+    // Salva a imagem como PNG (stb_image_write). Devolve false se falhar.
+    bool savePNG(const std::string& filename) const;
 };

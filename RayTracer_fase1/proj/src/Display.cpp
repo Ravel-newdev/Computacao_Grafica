@@ -4,9 +4,12 @@
 
 #include <GLFW/glfw3.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
+#include <iomanip>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
@@ -119,16 +122,35 @@ namespace
 
     struct InteractiveState
     {
-        Scene*          scene    = nullptr;
-        Framebuffer*    fb       = nullptr;
-        const Renderer* renderer = nullptr;
-        Camera          initial;            // camera principal (tecla 0 ou P)
-        std::string     viewName = "principal";
-        bool            dirty    = true;    // precisa renderizar de novo
-        std::string     pickInfo;           // texto do ultimo pick (vai no titulo)
+        Scene*          scene          = nullptr;
+        Framebuffer*    fb             = nullptr;   // resolucao final (500x500)
+        const Renderer* renderer       = nullptr;
+        Camera          initial;                    // camera principal (tecla 0 ou P)
+        std::string     viewName       = "principal";
+        bool            dirty          = true;      // precisa renderizar a pre-visualizacao
+        bool            needsFinal     = false;     // falta renderizar a imagem final (500x500)
+        bool            showingPreview = false;     // mostra o buffer reduzido na janela
+        double          lastInputTime  = 0.0;       // instante da ultima interacao
+        std::string     pickInfo;                   // texto do ultimo pick (vai no titulo)
     };
 
-    constexpr float kZoomStep = 0.8f;       // + : janela x 0.8   - : janela / 0.8
+    constexpr float  kZoomStep      = 0.8f;         // + : janela x 0.8   - : janela / 0.8
+    constexpr double kFinalDelaySec = 0.6;         // espera apos interacao antes de renderizar 500x500
+
+    void markDirty(InteractiveState& st)
+    {
+        st.dirty         = true;
+        st.needsFinal    = false;
+        st.lastInputTime = glfwGetTime();
+    }
+
+    std::string makeTitle(const char* base, const InteractiveState& st, const std::string& status)
+    {
+        std::string t = std::string(base) + " - " + st.viewName;
+        if (!status.empty())      t += " [" + status + "]";
+        if (!st.pickInfo.empty()) t += " | selecionado: " + st.pickInfo;
+        return t;
+    }
 
     std::string describe(const InteractiveState& st)
     {
@@ -213,7 +235,7 @@ namespace
             std::cout << "PICK pixel(" << px << ", " << py << ") -> nenhum objeto (fundo)\n";
         }
         st->pickInfo = o.str();
-        st->dirty    = true;
+        markDirty(*st);
     }
 
     void onChar(GLFWwindow* window, unsigned int codepoint)
@@ -226,30 +248,76 @@ namespace
         if (key == '+' || key == '=')
         {
             st->scene->camera.scaleWindow(kZoomStep);
-            st->dirty = true;
+            markDirty(*st);
         }
         else if (key == '-' || key == '_')
         {
             st->scene->camera.scaleWindow(1.0f / kZoomStep);
-            st->dirty = true;
+            markDirty(*st);
         }
         else if (key == 'a')
         {
             st->scene->ambientOn = !st->scene->ambientOn;
-            st->dirty = true;
+            markDirty(*st);
+        }
+        else if (key == 's')
+        {
+            // Garante que o buffer final (500x500) esta atualizado antes de salvar
+            if (st->dirty || st->needsFinal)
+            {
+                st->renderer->render(*st->scene, *st->fb);
+                st->dirty          = false;
+                st->needsFinal     = false;
+                st->showingPreview = false;
+            }
+
+            namespace fs = std::filesystem;
+#ifdef SCREENSHOTS_DIR
+            fs::path dir(SCREENSHOTS_DIR);
+#else
+            fs::path dir("screenshots");
+#endif
+            std::error_code ec;
+            fs::create_directories(dir, ec);
+            if (ec)
+            {
+                std::cerr << "Erro ao criar pasta '" << dir.string()
+                          << "': " << ec.message() << "\n";
+                return;
+            }
+
+            // Gera nome sequencial para nao sobrescrever capturas anteriores
+            fs::path outPath;
+            for (int i = 1; ; ++i)
+            {
+                std::ostringstream name;
+                name << st->viewName << "_" << std::setw(3) << std::setfill('0') << i << ".png";
+                outPath = dir / name.str();
+                if (!fs::exists(outPath)) break;
+            }
+
+            if (st->fb->savePNG(outPath.string()))
+            {
+                std::cout << "Screenshot (" << st->fb->width() << "x" << st->fb->height()
+                          << ") salva em: " << outPath.string() << "\n";
+            }
+            else
+            {
+                std::cerr << "Falha ao salvar screenshot em: " << outPath.string() << "\n";
+            }
         }
         else if (std::strchr(kLightKeys, key) != nullptr
                  && static_cast<std::size_t>(std::strchr(kLightKeys, key) - kLightKeys) < st->scene->lights.size())
         {
             auto i = static_cast<std::size_t>(std::strchr(kLightKeys, key) - kLightKeys);
             st->scene->lights[i].enabled = !st->scene->lights[i].enabled;
-            st->dirty = true;
+            markDirty(*st);
         }
         else if (key == '0' || key == 'p')
         {
             st->scene->camera = st->initial;
             st->viewName      = "principal";
-            st->dirty         = true;
+            markDirty(*st);
         }
         else
         {
@@ -259,7 +327,7 @@ namespace
                 {
                     st->scene->camera = v.camera;
                     st->viewName      = v.name;
-                    st->dirty         = true;
+                    markDirty(*st);
                     break;
                 }
             }
@@ -295,11 +363,16 @@ void Display::run(Scene& scene,
 {
     GLFWwindow* window = createWindow(framebuffer, title);
 
+    // Framebuffer reduzido (250x250 para janela 500x500) usado na pre-visualizacao
+    Framebuffer previewFb(std::max(1, framebuffer.width()  / 2),
+                          std::max(1, framebuffer.height() / 2));
+
     InteractiveState state;
-    state.scene    = &scene;
-    state.fb       = &framebuffer;
-    state.renderer = &renderer;
-    state.initial  = scene.camera;
+    state.scene         = &scene;
+    state.fb            = &framebuffer;
+    state.renderer      = &renderer;
+    state.initial       = scene.camera;
+    state.lastInputTime = glfwGetTime();
 
     glfwSetWindowUserPointer(window, &state);
     glfwSetCharCallback(window, onChar);
@@ -316,22 +389,39 @@ void Display::run(Scene& scene,
     for (std::size_t i = 0; i < scene.lights.size() && i < 8; ++i)
         std::cout << "  " << static_cast<char>(std::toupper(kLightKeys[i]))
                   << "       liga/desliga a luz " << (i + 1) << " (" << scene.lights[i].typeName() << ")\n";
-    std::cout << "  Esc     fechar\n\n";
+    std::cout << "  S       salvar PNG (" << framebuffer.width() << "x" << framebuffer.height() << ")\n"
+              << "  Esc     fechar\n\n";
 
     while (!glfwWindowShouldClose(window))
     {
         if (state.dirty)
         {
-            state.dirty = false;
-            glfwSetWindowTitle(window, (std::string(title) + " - renderizando...").c_str());
-            renderer.render(scene, framebuffer);
-            std::string t = std::string(title) + " - " + state.viewName;
-            if (!state.pickInfo.empty()) t += " | selecionado: " + state.pickInfo;
-            glfwSetWindowTitle(window, t.c_str());
+            state.dirty          = false;
+            state.needsFinal     = true;
+            state.showingPreview = true;
+            state.lastInputTime  = glfwGetTime();
+
+            renderer.render(scene, previewFb);
+
+            std::string status = "preview " + std::to_string(previewFb.width())
+                               + "x" + std::to_string(previewFb.height());
+            glfwSetWindowTitle(window, makeTitle(title, state, status).c_str());
             std::cout << describe(state) << "\n" << describeLights(scene) << "\n";
         }
+        else if (state.needsFinal && (glfwGetTime() - state.lastInputTime) >= kFinalDelaySec)
+        {
+            state.needsFinal = false;
 
-        drawFrame(window, framebuffer);
+            std::string status = "renderizando " + std::to_string(framebuffer.width())
+                               + "x" + std::to_string(framebuffer.height()) + "...";
+            glfwSetWindowTitle(window, makeTitle(title, state, status).c_str());
+
+            renderer.render(scene, framebuffer);
+            state.showingPreview = false;
+            glfwSetWindowTitle(window, makeTitle(title, state, "").c_str());
+        }
+
+        drawFrame(window, state.showingPreview ? previewFb : framebuffer);
         glfwPollEvents();
 
         if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
