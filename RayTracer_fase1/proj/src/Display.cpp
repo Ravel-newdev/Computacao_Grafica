@@ -185,9 +185,26 @@ namespace
             const Object* ob = hit.object;
             st->scene->selected = ob;
             o << ob->name();
+
+            // Textura do material (se tiver): so o nome do arquivo, sem a pasta
+            std::string tex;
+            const Material* m = hit.material;
+            if (m && m->texture)
+            {
+                std::string f = m->texture->filename();
+                size_t slash = f.find_last_of("/\\");
+                tex = (slash == std::string::npos) ? f : f.substr(slash + 1);
+                o << " [textura: " << tex << "]";
+            }
+
             std::cout << "PICK pixel(" << px << ", " << py << ") -> '" << ob->name()
-                      << "'  tipo=" << ob->kind() << "  material=" << ob->materialName()
-                      << "  ponto=(" << hit.point.x << ", " << hit.point.y << ", " << hit.point.z << ")"
+                      << "'  tipo=" << ob->kind() << "  material=" << ob->materialName();
+            if (!tex.empty())
+                std::cout << "  textura=" << tex
+                          << " (" << m->texture->width() << "x" << m->texture->height()
+                          << ", repete " << m->repeatU << "x" << m->repeatV
+                          << ", uv=(" << hit.u << ", " << hit.v << "))";
+            std::cout << "  ponto=(" << hit.point.x << ", " << hit.point.y << ", " << hit.point.z << ")"
                       << "  distancia=" << hit.t << "\n";
         }
         else

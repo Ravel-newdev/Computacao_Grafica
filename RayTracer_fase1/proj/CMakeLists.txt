@@ -35,6 +35,16 @@ if(NOT glfw3_FOUND)
   FetchContent_MakeAvailable(glfw)
 endif()
 
+# ----------------------------------------------------------
+# stb: leitura/escrita de imagens (stb_image.h, stb_image_write.h)
+# ----------------------------------------------------------
+include(FetchContent)
+FetchContent_Declare(stb
+    GIT_REPOSITORY https://github.com/nothings/stb.git
+    GIT_TAG        master
+    GIT_SHALLOW    TRUE)
+FetchContent_MakeAvailable(stb)
+
 # ---------------------------------------------------------------
 # OpenMP: para paralelizar a renderização
 # ---------------------------------------------------------------
@@ -47,7 +57,7 @@ file(GLOB RT_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.cpp)
 file(GLOB RT_HEADERS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/header/*.h)
 
 add_executable(raytracer ${RT_SOURCES} ${RT_HEADERS})
-target_include_directories(raytracer PRIVATE ${CMAKE_SOURCE_DIR}/header)
+target_include_directories(raytracer PRIVATE ${CMAKE_SOURCE_DIR}/header ${stb_SOURCE_DIR})
 target_link_libraries(raytracer PRIVATE glfw OpenGL::GL Threads::Threads)
 target_link_libraries(raytracer PRIVATE OpenMP::OpenMP_CXX)
 

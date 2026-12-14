@@ -5,6 +5,7 @@
 #include "Camera.h"
 #include "Object.h"
 #include "Light.h"
+#include "Texture.h"
 
 // Vista pre-definida: uma camera completa (Eye, At, Up, d, janela, projecao)
 // ligada a uma tecla (usada na demonstracao dos pontos de fuga, ortografica etc.)
@@ -22,6 +23,9 @@ public:
     Color  background{.03f,.04f,.08f};
     std::vector<std::shared_ptr<Object>> objects;
     std::vector<Light> lights;
+    // Guarda as texturas, os materiaisa guardam so ponteiros para elas.
+    // shared_ptr mantem o endereco fixo mesmo se a Scene for copiada/movida.
+    std::vector<std::shared_ptr<Texture>> textures;
     bool ambientOn = true;                // tecla A liga/desliga a luz ambiente
     const Object* selected = nullptr;     // objeto escolhido pelo pick (realcado na imagem)
 };

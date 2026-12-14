@@ -36,7 +36,16 @@ bool Renderer::isInShadow(const Scene&s,const Vector3&p,const Vector3&n,const Ve
 Color Renderer::shade(const Scene&s, const Ray& r, const HitRecord& h)const{
     // Modelo de Phong: ambiente + (difusa + especular) de cada luz que nao esta na sombra.
     const Material&m = *h.material;
-    Color out        = s.ambientOn ? m.ka*s.ambientLight : Color(0,0,0);
+
+    // Textura: a cor da imagem em (u,v) substitui o kd. o ka passa a ser
+    // uma fracao dessa cor (sombra fica da cor da textura, so mais escura)
+    Color kd = m.kd, ka = m.ka;
+    if(m.texture && !m.texture->empty()){
+        kd = m.texture->sample(h.u*m.repeatU,h.v*m.repeatV);
+        ka = m.ka*kd;
+    }
+
+    Color out        = s.ambientOn ? ka*s.ambientLight : Color(0,0,0);
     Vector3 N        = h.normal.normalized();
     Vector3 V        = (-r.direction).normalized();
 
@@ -51,7 +60,7 @@ Color Renderer::shade(const Scene&s, const Ray& r, const HitRecord& h)const{
         if(isInShadow(s,h.point,N,L,dist)) continue;
 
         Color   I    = l.intensity*factor;
-        Color   diff = (m.kd*I)*ndotl;
+        Color   diff = (kd*I)*ndotl;
         Vector3 R    = (2.f*ndotl*N - L).normalized();
         float   rv   = std::max(0.f,R.dot(V));
         Color   spec = (m.ks*I)*std::pow(rv,m.shininess);

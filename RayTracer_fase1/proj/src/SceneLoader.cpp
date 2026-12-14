@@ -4,9 +4,12 @@
 #include "Cone.h"
 #include "Mesh.h"
 #include <cctype>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <memory>
+#include <sstream>
 #include <stdexcept>
 #include <vector>
 
@@ -26,7 +29,11 @@
  *       camera ... / janela ... / projection ...   copia da camera principal e muda
  *   endview                                  so o que for escrito dentro dela
  *
- *   material <nome> ka(3) kd(3) ks(3) brilho
+ *   material <nome> ka(3) kd(3) ks(3) brilho [textura]
+ *       textura (opcional, no fim da MESMA linha): caminho de uma imagem .png/.jpg,
+ *       relativo a pasta do arquivo de cena (ou a pasta acima dela, ou absoluto).
+ *       Depois do caminho, opcional: repeticoes em u e v (um numero = os dois).
+ *       Ex.: material neve ... 8  textures/lajotascomneve.jpg  8 6.5
  *
  *   object <tipo> <nome> <material>
  *       <transformacoes, uma por linha ou todas seguidas>
@@ -191,6 +198,56 @@ struct Loader{
     std::map<std::string,std::vector<ObjDesc>> groups;
     std::vector<ObjDesc>* currentGroup=nullptr;
     int legacyCount=0;
+    std::filesystem::path sceneDir;                              // pasta do arquivo de cena
+    std::map<std::string,std::shared_ptr<Texture>> textureCache;  // mesmo arquivo = 1 carga
+
+    // Acha o arquivo (pasta da cena, pasta acima, ou como escrito) e carrega uma vez so
+    const Texture* texture(const std::string& file){
+        namespace fs=std::filesystem;
+        fs::path p(file);
+        fs::path found;
+        if(p.is_absolute()) found=p;
+        else for(const fs::path& c : {sceneDir/p, sceneDir.parent_path()/p, p})
+            if(fs::exists(c)){ found=c; break; }
+        if(found.empty() || !fs::exists(found))
+            throw std::runtime_error("Cena: textura nao encontrada '"+file+"'");
+
+        std::string key=fs::weakly_canonical(found).string();
+        auto it=textureCache.find(key);
+        if(it!=textureCache.end()) return it->second.get();
+
+        auto tex=std::make_shared<Texture>(key);    // lanca excecao se nao conseguir ler
+        std::cout<<"Textura carregada: "<<key<<" ("<<tex->width()<<"x"<<tex->height()<<")\n";
+        textureCache[key]=tex;
+        scene.textures.push_back(tex);
+        return tex.get();
+    }
+
+    void parseMaterial(std::istream& in){
+        std::string name=needToken(in,"material (nome)");
+        Color ka=col(in,"material"),kd=col(in,"material"),ks=col(in,"material");
+        float n=num(in,"material");
+        Material m(ka,kd,ks,n);
+
+        // Resto da linha (ignora comentario '#'): [textura [repeatU [repeatV]]]
+        std::string rest;
+        std::getline(in,rest);
+        std::istringstream ls(rest.substr(0,rest.find('#')));
+        std::string path;
+        if(ls>>path){
+            m.texture=texture(path);
+            float ru,rv;
+            if(ls>>ru){
+                m.repeatU=ru;
+                m.repeatV=(ls>>rv)?rv:ru;          // so um numero = mesmo valor em u e v
+            }
+            std::string extra;
+            ls.clear();
+            if(ls>>extra)
+                throw std::runtime_error("Cena: sobrou '"+extra+"' no material '"+name+"'");
+        }
+        materials[name]=m;
+    }
 
     const Material& material(const std::string& n)const{
         auto it=materials.find(n);
@@ -309,6 +366,7 @@ Scene SceneLoader::loadFromFile(const std::string& f){
     if(!in) throw std::runtime_error("Nao abriu: "+f);
 
     Loader L;
+    L.sceneDir=std::filesystem::absolute(f).parent_path();
     Scene& s=L.scene;
     std::string t;
 
@@ -318,12 +376,7 @@ Scene SceneLoader::loadFromFile(const std::string& f){
         else if(t=="ambient")    s.ambientLight=col(in,"ambient");
         else if(t=="background") s.background  =col(in,"background");
         else if(t=="light") L.parseLight(in);
-        else if(t=="material"){
-            std::string name=needToken(in,"material (nome)");
-            Color ka=col(in,"material"),kd=col(in,"material"),ks=col(in,"material");
-            float n=num(in,"material");
-            L.materials[name]=Material(ka,kd,ks,n);
-        }
+        else if(t=="material") L.parseMaterial(in);
         else if(t=="object")   L.parseObject(in);
         else if(t=="group")    L.parseGroup(in);
         else if(t=="instance") L.parseInstance(in);
