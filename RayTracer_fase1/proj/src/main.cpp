@@ -21,9 +21,9 @@ static fs::path getDefaultScenePath()
      */
 
 #ifdef SCENES_DIR
-    return fs::path(SCENES_DIR) / "scene1.txt";
+    return fs::path(SCENES_DIR) / "natal.txt";
 #else
-    return fs::path("scenes") / "scene1.txt";
+    return fs::path("scenes") / "natal.txt";
 #endif
 }
 
@@ -99,14 +99,14 @@ int main(int argc, char* argv[])
 
 
         // -----------------------------------------------------
-        // Ray Tracing
+        // Ray Tracing + janela interativa
         //
-        // TODO: alunos trabalham principalmente daqui para
-        // baixo nas classes Renderer, Camera e Sphere.
+        // Display::run renderiza a cena e renderiza de novo quando
+        // uma tecla muda a camera (zoom, vistas, projecoes).
+        // OpenGL apenas mostra os pixels.
         // -----------------------------------------------------
 
         Renderer renderer;
-
 
         std::cout
             << "Rendering "
@@ -115,21 +115,7 @@ int main(int argc, char* argv[])
             << HEIGHT
             << " pixels...\n";
 
-
-        renderer.render(
-            scene,
-            framebuffer
-        );
-
-
-        std::cout << "Rendering completed.\n";
-
-
-        // -----------------------------------------------------
-        // OpenGL apenas mostra os pixels.
-        // -----------------------------------------------------
-
-        Display::show( framebuffer, "CPU Ray Tracer");
+        Display::run( scene, framebuffer, renderer, "CPU Ray Tracer");
     }
 
     catch (

@@ -1,4 +1,5 @@
 #include "Camera.h"
+#include <cmath>
 #include <stdexcept>
 
 Camera::Camera()
@@ -64,14 +65,48 @@ float   Camera::getXmax()const{return xmax_;}
 float   Camera::getYmin()const{return ymin_;}
 float   Camera::getYmax()const{return ymax_;}
 
+void Camera::setProjection(Projection p,float obliqueAngleDeg,float obliqueScale){
+    if(obliqueScale<0.f) throw std::invalid_argument("Camera: escala da obliqua deve ser >= 0.");
+    projection_    = p;
+    obliqueAngle_  = obliqueAngleDeg;
+    obliqueScale_  = obliqueScale;
+}
+
+const char* Camera::projectionName()const{
+    switch(projection_){
+        case Projection::Perspective:  return "perspectiva";
+        case Projection::Orthographic: return "ortografica";
+        case Projection::Oblique:      return "obliqua";
+    }
+    return "?";
+}
+
 Ray Camera::generateRay(int px,int py,int width,int height)const{
     // 1) centro do pixel na janela, em coordenadas de camera
     float xc = xmin_ + (px+.5f)/width *(xmax_-xmin_);
     float yc = ymax_ - (py+.5f)/height*(ymax_-ymin_);
 
-    // 2) camera -> mundo pela base (u,v,w); o plano da janela esta em z_camera = -d
-    Vector3 dir = u_*xc + v_*yc - w_*d_;
+    if(projection_==Projection::Perspective){
+        // 2) camera -> mundo pela base (u,v,w); o plano da janela esta em z_camera = -d
+        Vector3 dir = u_*xc + v_*yc - w_*d_;
+        // 3) raio a partir do olho
+        return Ray(eye_,dir);
+    }
 
-    // 3) raio a partir do olho
-    return Ray(eye_,dir);
+    // Projecoes paralelas: o raio nasce no plano que passa pelo olho (assim nada
+    // entre o olho e a janela some) e a janela e ampliada por |Eye-At|/d.
+    float   k      = (eye_-at_).length()/d_;
+    Vector3 origin = eye_ + u_*(xc*k) + v_*(yc*k);
+
+    if(projection_==Projection::Orthographic)
+        return Ray(origin,-w_);
+
+    constexpr float kPi = 3.14159265358979323846f;
+    float   a     = obliqueAngle_*kPi/180.f;
+    Vector3 slant = (u_*std::cos(a) + v_*std::sin(a))*obliqueScale_;
+    // A profundidade e medida a partir do plano que passa por At: os pontos desse
+    // plano ficam onde estariam na ortografica; os mais fundos deslizam na direcao
+    // (cos a, sin a), os mais proximos no sentido contrario.
+    origin = origin + slant*(eye_-at_).length();
+    return Ray(origin,-w_-slant);
 }

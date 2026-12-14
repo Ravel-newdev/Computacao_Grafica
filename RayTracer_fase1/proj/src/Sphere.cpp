@@ -16,18 +16,22 @@ void Sphere::localBounds(Vector3& mn,Vector3& mx)const{
 }
 
 bool Sphere::intersectLocal(const Vector3& o,const Vector3& d,float tMin,float tMax,HitRecord& hit)const{
-    float a    = d.dot(d);
-    float hb   = o.dot(d);
-    float c    = o.dot(o)-1.f;
-    float disc = hb*hb-a*c;
-    if(disc<0.f || a<1e-20f) return false;
+    // A conta do 2o grau e feita em double: com o objeto pequeno e longe da camera,
+    // as coordenadas locais ficam grandes e em float b*b - a*c perde a precisao
+    // (aparecem pontinhos escuros de "acne de sombra").
+    double a    = double(d.x)*d.x + double(d.y)*d.y + double(d.z)*d.z;
+    double hb   = double(o.x)*d.x + double(o.y)*d.y + double(o.z)*d.z;
+    double c    = double(o.x)*o.x + double(o.y)*o.y + double(o.z)*o.z - 1.0;
+    double disc = hb*hb-a*c;
+    if(disc<0.0 || a<1e-20) return false;
 
-    float s = std::sqrt(disc);
-    float t = (-hb-s)/a;
-    if(t<tMin||t>tMax){
-        t = (-hb+s)/a;
-        if(t<tMin||t>tMax) return false;
+    double s  = std::sqrt(disc);
+    double td = (-hb-s)/a;
+    if(td<tMin||td>tMax){
+        td = (-hb+s)/a;
+        if(td<tMin||td>tMax) return false;
     }
+    float t = float(td);
 
     Vector3 p = o+d*t;
     hit.t      = t;

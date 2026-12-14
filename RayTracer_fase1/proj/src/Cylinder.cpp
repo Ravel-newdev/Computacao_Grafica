@@ -20,16 +20,18 @@ bool Cylinder::intersectLocal(const Vector3& o,const Vector3& d,float tMin,float
     };
 
     // ---- superficie lateral: x^2 + z^2 = 1, 0 <= y <= 1 ----
-    float a = d.x*d.x + d.z*d.z;
-    if(a>1e-12f){
-        float b    = o.x*d.x + o.z*d.z;
-        float c    = o.x*o.x + o.z*o.z - 1.f;
-        float disc = b*b - a*c;
-        if(disc>=0.f){
-            float s = std::sqrt(disc);
-            for(float t : {(-b-s)/a,(-b+s)/a}){
-                float y = o.y + t*d.y;
-                if(y>=0.f && y<=1.f)
+    // 2o grau em double (ver Sphere.cpp)
+    double a = double(d.x)*d.x + double(d.z)*d.z;
+    if(a>1e-12){
+        double b    = double(o.x)*d.x + double(o.z)*d.z;
+        double c    = double(o.x)*o.x + double(o.z)*o.z - 1.0;
+        double disc = b*b - a*c;
+        if(disc>=0.0){
+            double s = std::sqrt(disc);
+            for(double td : {(-b-s)/a,(-b+s)/a}){
+                double y = o.y + td*d.y;
+                float  t = float(td);
+                if(y>=0.0 && y<=1.0)
                     consider(t,Vector3(o.x+t*d.x,0.f,o.z+t*d.z));
             }
         }

@@ -3,6 +3,7 @@
 #include "Cylinder.h"
 #include "Cone.h"
 #include "Mesh.h"
+#include <cctype>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -13,7 +14,12 @@
  * Formato da cena (resumo; exemplos na pasta scenes). '#' inicia comentario de linha.
  *
  *   camera  Eye(3) At(3) Up(3) d          janela  xmin xmax ymin ymax
+ *   projection perspective | orthographic | oblique [angulo escala]
  *   ambient r g b      background r g b      light x y z r g b
+ *
+ *   view <tecla> <nome>                      vista ligada a uma tecla; comeca como
+ *       camera ... / janela ... / projection ...   copia da camera principal e muda
+ *   endview                                  so o que for escrito dentro dela
  *
  *   material <nome> ka(3) kd(3) ks(3) brilho
  *
@@ -72,6 +78,32 @@ Vector3 v3(std::istream& in,const char* ctx){
 Color col(std::istream& in,const char* ctx){
     float r=num(in,ctx); float g=num(in,ctx); float b=num(in,ctx);
     return {r,g,b};
+}
+
+// ------------------------------------------------------------------ camera
+// Se 'cmd' for um comando de camera (camera, janela, projection), le os argumentos
+// e altera 'cam'. Devolve false se 'cmd' nao for de camera.
+bool cameraToken(const std::string& cmd,std::istream& in,Camera& cam){
+    if(cmd=="camera"){
+        Vector3 e=v3(in,"camera"),l=v3(in,"camera"),u=v3(in,"camera");
+        float d=num(in,"camera");
+        cam.setLookAt(e,l,u);
+        cam.setFocalDistance(d);
+    }else if(cmd=="janela"){
+        float x0=num(in,"janela"),x1=num(in,"janela"),y0=num(in,"janela"),y1=num(in,"janela");
+        cam.setWindow(x0,x1,y0,y1);
+    }else if(cmd=="projection"){
+        std::string kind=needToken(in,"projection");
+        if(kind=="perspective")       cam.setProjection(Projection::Perspective);
+        else if(kind=="orthographic") cam.setProjection(Projection::Orthographic);
+        else if(kind=="oblique"){
+            float ang=num(in,"projection oblique (angulo)");
+            float esc=num(in,"projection oblique (escala)");
+            cam.setProjection(Projection::Oblique,ang,esc);
+        }else throw std::runtime_error("Cena: projecao desconhecida '"+kind+
+            "' (use perspective, orthographic ou oblique)");
+    }else return false;
+    return true;
 }
 
 // ---------------------------------------------------------- transformacoes
@@ -209,6 +241,21 @@ struct Loader{
         }
     }
 
+    void parseView(std::istream& in){
+        std::string key =needToken(in,"view (tecla)");
+        std::string name=needToken(in,"view (nome)");
+        if(key.size()!=1)
+            throw std::runtime_error("Cena: a tecla da vista '"+name+"' deve ser um unico caractere");
+        View v{static_cast<char>(std::tolower(static_cast<unsigned char>(key[0]))),name,scene.camera};
+        for(;;){
+            std::string t=needToken(in,("view "+name).c_str());
+            if(t=="endview") break;
+            if(!cameraToken(t,in,v.camera))
+                throw std::runtime_error("Cena: dentro de 'view' so valem camera, janela e projection (achei '"+t+"')");
+        }
+        scene.views.push_back(v);
+    }
+
     void parseLegacySphere(std::istream& in){
         Vector3 c=v3(in,"sphere"); float r=num(in,"sphere");
         Color ka=col(in,"sphere"),kd=col(in,"sphere"),ks=col(in,"sphere");
@@ -231,16 +278,8 @@ Scene SceneLoader::loadFromFile(const std::string& f){
     std::string t;
 
     while(nextToken(in,t)){
-        if(t=="camera"){
-            Vector3 e=v3(in,"camera"),l=v3(in,"camera"),u=v3(in,"camera");
-            float d=num(in,"camera");
-            s.camera.setLookAt(e,l,u);
-            s.camera.setFocalDistance(d);
-        }
-        else if(t=="janela"){
-            float x0=num(in,"janela"),x1=num(in,"janela"),y0=num(in,"janela"),y1=num(in,"janela");
-            s.camera.setWindow(x0,x1,y0,y1);
-        }
+        if(cameraToken(t,in,s.camera)){}
+        else if(t=="view")       L.parseView(in);
         else if(t=="ambient")    s.ambientLight=col(in,"ambient");
         else if(t=="background") s.background  =col(in,"background");
         else if(t=="light"){

@@ -21,10 +21,11 @@ bool Cone::intersectLocal(const Vector3& o,const Vector3& d,float tMin,float tMa
 
     // ---- superficie lateral: x^2 + z^2 = (1-y)^2, 0 <= y <= 1 ----
     // Com k = 1 - o.y:  a t^2 + 2 b t + c = 0
-    float k = 1.f - o.y;
-    float a = d.x*d.x + d.z*d.z - d.y*d.y;
-    float b = o.x*d.x + o.z*d.z + k*d.y;
-    float c = o.x*o.x + o.z*o.z - k*k;
+    // 2o grau em double (ver Sphere.cpp)
+    double k = 1.0 - o.y;
+    double a = double(d.x)*d.x + double(d.z)*d.z - double(d.y)*d.y;
+    double b = double(o.x)*d.x + double(o.z)*d.z + k*d.y;
+    double c = double(o.x)*o.x + double(o.z)*o.z - k*k;
 
     auto side = [&](float t){
         float y = o.y + t*d.y;
@@ -35,15 +36,15 @@ bool Cone::intersectLocal(const Vector3& o,const Vector3& d,float tMin,float tMa
         consider(t,n);
     };
 
-    if(std::fabs(a)>1e-12f){
-        float disc = b*b - a*c;
-        if(disc>=0.f){
-            float s = std::sqrt(disc);
-            side((-b-s)/a);
-            side((-b+s)/a);
+    if(std::fabs(a)>1e-12){
+        double disc = b*b - a*c;
+        if(disc>=0.0){
+            double s = std::sqrt(disc);
+            side(float((-b-s)/a));
+            side(float((-b+s)/a));
         }
-    }else if(std::fabs(b)>1e-12f){                       // raio paralelo a uma geratriz
-        side(-c/(2.f*b));
+    }else if(std::fabs(b)>1e-12){                       // raio paralelo a uma geratriz
+        side(float(-c/(2.0*b)));
     }
 
     // ---- base: y = 0, normal -y ----
