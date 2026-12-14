@@ -5,6 +5,8 @@
 #include <GLFW/glfw3.h>
 
 #include <cctype>
+#include <cmath>
+#include <cstring>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
@@ -123,6 +125,7 @@ namespace
         Camera          initial;            // camera principal (tecla 0 ou P)
         std::string     viewName = "principal";
         bool            dirty    = true;    // precisa renderizar de novo
+        std::string     pickInfo;           // texto do ultimo pick (vai no titulo)
     };
 
     constexpr float kZoomStep = 0.8f;       // + : janela x 0.8   - : janela / 0.8
@@ -143,6 +146,59 @@ namespace
         return o.str();
     }
 
+    // Teclas das luzes: Q W E R T Y U I  = luzes 1..8 (na ordem do arquivo)
+    constexpr const char* kLightKeys = "qwertyui";
+
+    std::string describeLights(const Scene& s)
+    {
+        std::ostringstream o;
+        o << "  luzes: ambiente " << (s.ambientOn ? "ON" : "off");
+        for (std::size_t i = 0; i < s.lights.size(); ++i)
+            o << " | " << (i < 8 ? static_cast<char>(std::toupper(kLightKeys[i])) : '?')
+              << " " << s.lights[i].typeName() << " " << (s.lights[i].enabled ? "ON" : "off");
+        return o.str();
+    }
+
+    // Clique esquerdo = pick (item 5.1). GLFW da a posicao do cursor com a origem no
+    // canto SUPERIOR esquerdo da janela, a mesma convencao do Framebuffer, entao
+    // nao precisa inverter o y (no GLUT era preciso: y = altura - y).
+    // A janela pode ter tamanho diferente da imagem (monitor HiDPI/redimensionada),
+    // por isso a posicao e convertida proporcionalmente para pixel da imagem.
+    void onMouseButton(GLFWwindow* window, int button, int action, int /*mods*/)
+    {
+        auto* st = static_cast<InteractiveState*>(glfwGetWindowUserPointer(window));
+        if (st == nullptr || button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS) return;
+
+        double cx, cy;
+        int    winW, winH;
+        glfwGetCursorPos(window, &cx, &cy);
+        glfwGetWindowSize(window, &winW, &winH);
+        if (winW <= 0 || winH <= 0) return;
+
+        int px = static_cast<int>(std::floor(cx * st->fb->width()  / winW));
+        int py = static_cast<int>(std::floor(cy * st->fb->height() / winH));
+
+        HitRecord hit;
+        std::ostringstream o;
+        if (st->renderer->pick(*st->scene, px, py, st->fb->width(), st->fb->height(), hit))
+        {
+            const Object* ob = hit.object;
+            st->scene->selected = ob;
+            o << ob->name();
+            std::cout << "PICK pixel(" << px << ", " << py << ") -> '" << ob->name()
+                      << "'  tipo=" << ob->kind() << "  material=" << ob->materialName()
+                      << "  ponto=(" << hit.point.x << ", " << hit.point.y << ", " << hit.point.z << ")"
+                      << "  distancia=" << hit.t << "\n";
+        }
+        else
+        {
+            st->scene->selected = nullptr;
+            std::cout << "PICK pixel(" << px << ", " << py << ") -> nenhum objeto (fundo)\n";
+        }
+        st->pickInfo = o.str();
+        st->dirty    = true;
+    }
+
     void onChar(GLFWwindow* window, unsigned int codepoint)
     {
         auto* st = static_cast<InteractiveState*>(glfwGetWindowUserPointer(window));
@@ -158,6 +214,18 @@ namespace
         else if (key == '-' || key == '_')
         {
             st->scene->camera.scaleWindow(1.0f / kZoomStep);
+            st->dirty = true;
+        }
+        else if (key == 'a')
+        {
+            st->scene->ambientOn = !st->scene->ambientOn;
+            st->dirty = true;
+        }
+        else if (std::strchr(kLightKeys, key) != nullptr
+                 && static_cast<std::size_t>(std::strchr(kLightKeys, key) - kLightKeys) < st->scene->lights.size())
+        {
+            auto i = static_cast<std::size_t>(std::strchr(kLightKeys, key) - kLightKeys);
+            st->scene->lights[i].enabled = !st->scene->lights[i].enabled;
             st->dirty = true;
         }
         else if (key == '0' || key == 'p')
@@ -218,13 +286,19 @@ void Display::run(Scene& scene,
 
     glfwSetWindowUserPointer(window, &state);
     glfwSetCharCallback(window, onChar);
+    glfwSetMouseButtonCallback(window, onMouseButton);
 
     std::cout << "\nTeclas:\n"
               << "  + / -   zoom in / zoom out (muda a janela)\n"
-              << "  0 ou P  camera principal\n";
+              << "  0 ou P  camera principal\n"
+              << "  clique  pick: seleciona o objeto sob o mouse (clique no fundo limpa)\n";
     for (const View& v : scene.views)
         std::cout << "  " << static_cast<char>(std::toupper(static_cast<unsigned char>(v.key)))
                   << "       " << v.name << " (" << v.camera.projectionName() << ")\n";
+    std::cout << "  A       liga/desliga a luz ambiente\n";
+    for (std::size_t i = 0; i < scene.lights.size() && i < 8; ++i)
+        std::cout << "  " << static_cast<char>(std::toupper(kLightKeys[i]))
+                  << "       liga/desliga a luz " << (i + 1) << " (" << scene.lights[i].typeName() << ")\n";
     std::cout << "  Esc     fechar\n\n";
 
     while (!glfwWindowShouldClose(window))
@@ -234,8 +308,10 @@ void Display::run(Scene& scene,
             state.dirty = false;
             glfwSetWindowTitle(window, (std::string(title) + " - renderizando...").c_str());
             renderer.render(scene, framebuffer);
-            glfwSetWindowTitle(window, (std::string(title) + " - " + state.viewName).c_str());
-            std::cout << describe(state) << "\n";
+            std::string t = std::string(title) + " - " + state.viewName;
+            if (!state.pickInfo.empty()) t += " | selecionado: " + state.pickInfo;
+            glfwSetWindowTitle(window, t.c_str());
+            std::cout << describe(state) << "\n" << describeLights(scene) << "\n";
         }
 
         drawFrame(window, framebuffer);

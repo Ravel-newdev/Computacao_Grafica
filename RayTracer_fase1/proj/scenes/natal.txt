@@ -60,14 +60,15 @@ view b obliqua
     projection oblique 45 0.5
 endview
 
-# luz 1: logo acima da estrela da arvore (pontual dourada)
-light
-5 6.3 10
-1.0 0.85 0.45
-# luz 2: lampada do poste (pontual fraca; vira spot na Fase 5)
-light
-10.3 3.5 5
-0.35 0.38 0.55
+# Luzes (tecla Q, W, E ligam/desligam; A liga/desliga o ambiente)
+# luz 1 (Q): pontual dourada, logo acima da estrela da arvore
+light point  5 6.3 10   1.0 0.85 0.45
+# luz 2 (W): spot na lampada do poste, formando um circulo de luz nos presentes
+#            light spot  posicao  direcao  meia-abertura  cor
+#            (o boneco de neve fica ao lado do poste, por isso a luz aponta para a frente)
+light spot   10.3 3.5 5   -0.9 -1.0 1.2   32   1.0 0.95 0.75
+# luz 3 (E): direcional, luar vindo de cima (so a direcao importa)
+light directional  -0.4 -1.0 -0.3   0.18 0.20 0.34
 
 # ka kd ks brilho
 material neve 0.35 0.36 0.40  0.85 0.88 0.92  0.10 0.10 0.10  8

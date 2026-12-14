@@ -15,7 +15,12 @@
  *
  *   camera  Eye(3) At(3) Up(3) d          janela  xmin xmax ymin ymax
  *   projection perspective | orthographic | oblique [angulo escala]
- *   ambient r g b      background r g b      light x y z r g b
+ *   ambient r g b      background r g b
+ *
+ *   light point       x y z  r g b                  (pontual)
+ *   light spot        x y z  dx dy dz  meia_abertura_graus  r g b
+ *   light directional dx dy dz  r g b               (d = para onde a luz aponta)
+ *   light x y z r g b                               (formato antigo = pontual)
  *
  *   view <tecla> <nome>                      vista ligada a uma tecla; comeca como
  *       camera ... / janela ... / projection ...   copia da camera principal e muda
@@ -196,6 +201,8 @@ struct Loader{
     void add(const ObjDesc& d){
         auto p=makeShape(d.type,material(d.material));
         p->setName(d.name);
+        p->setKind(d.type);
+        p->setMaterialName(d.material);
         p->setTransform(d.model);           // lanca excecao se a matriz for singular
         warnOctant(*p);
         scene.objects.push_back(p);
@@ -256,12 +263,40 @@ struct Loader{
         scene.views.push_back(v);
     }
 
+    void parseLight(std::istream& in){
+        std::string k=needToken(in,"light (tipo)");
+        if(k=="point"){
+            Vector3 p=v3(in,"light point"); Color c=col(in,"light point");
+            scene.lights.push_back(Light::point(p,c));
+        }
+        else if(k=="spot"){
+            Vector3 p=v3(in,"light spot"); Vector3 d=v3(in,"light spot");
+            float a=num(in,"light spot"); Color c=col(in,"light spot");
+            scene.lights.push_back(Light::spot(p,d,a,c));
+        }
+        else if(k=="directional"){
+            Vector3 d=v3(in,"light directional"); Color c=col(in,"light directional");
+            scene.lights.push_back(Light::directional(d,c));
+        }
+        else{
+            // formato antigo: light x y z r g b  (k ja e o x)
+            Vector3 p;
+            try{ p.x=std::stof(k); }
+            catch(...){ throw std::runtime_error("Tipo de luz desconhecido: "+k); }
+            p.y=num(in,"light"); p.z=num(in,"light");
+            Color c=col(in,"light");
+            scene.lights.push_back(Light::point(p,c));
+        }
+    }
+
     void parseLegacySphere(std::istream& in){
         Vector3 c=v3(in,"sphere"); float r=num(in,"sphere");
         Color ka=col(in,"sphere"),kd=col(in,"sphere"),ks=col(in,"sphere");
         float n=num(in,"sphere");
         auto s=std::make_shared<Sphere>(c,r,Material(ka,kd,ks,n));
         s->setName("esfera_"+std::to_string(++legacyCount));
+        s->setKind("sphere");
+        s->setMaterialName("(inline)");
         warnOctant(*s);
         scene.objects.push_back(s);
     }
@@ -282,10 +317,7 @@ Scene SceneLoader::loadFromFile(const std::string& f){
         else if(t=="view")       L.parseView(in);
         else if(t=="ambient")    s.ambientLight=col(in,"ambient");
         else if(t=="background") s.background  =col(in,"background");
-        else if(t=="light"){
-            Vector3 p=v3(in,"light"); Color c=col(in,"light");
-            s.lights.emplace_back(p,c);
-        }
+        else if(t=="light") L.parseLight(in);
         else if(t=="material"){
             std::string name=needToken(in,"material (nome)");
             Color ka=col(in,"material"),kd=col(in,"material"),ks=col(in,"material");
